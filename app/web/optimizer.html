@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/icon.png">
+<title>Sharxearch File Optimizer</title>
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --line:#262d37; --text:#e6e9ee; --dim:#8b95a3; --accent:#4fb3a9;
+          --accent-2:#2b6f69; --warn:#e0a64a; --bad:#e06c6c; --good:#5cb85c; --link:#8ab4f8; --hover:#1c232c; color-scheme: dark; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --panel:#fff; --line:#dde1e6; --text:#15191f; --dim:#5d6773;
+          --accent:#1f8a80; --accent-2:#bfe5e1; --link:#1a56c4; --good:#2e7d32; --hover:#eef2f5; color-scheme: light; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 18px 18px 90px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h1 span { color: var(--accent); } h1 a { color: inherit; text-decoration: none; }
+  h2 { font-size: 17px; margin: 22px 0 8px; }
+  .sub { color: var(--dim); font-size: 13.5px; margin-bottom: 14px; }
+  nav { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; margin-bottom: 14px; }
+  nav button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); padding: 8px 12px;
+               font-size: 14px; cursor: pointer; white-space: nowrap; }
+  nav button.on { color: var(--text); border-bottom-color: var(--accent); }
+  section { display: none; } section.on { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  label { font-size: 13.5px; color: var(--dim); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  label.all { color: var(--text); font-weight: 600; }
+  input[type=text], input[type=number], input[type=search], select { background: var(--bg); color: var(--text);
+         border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; font-size: 13.5px; }
+  input[type=number] { width: 80px; }
+  button.go { background: var(--accent); color: #fff; border: 0; border-radius: 9px; padding: 8px 16px; font-weight: 600;
+              cursor: pointer; font-size: 14px; }
+  button.go:disabled, button.alt:disabled { opacity: .45; cursor: default; }
+  button.alt { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 7px 14px;
+               cursor: pointer; font-size: 13.5px; }
+  button.small { padding: 3px 9px; font-size: 13px; }
+  button.danger { border-color: var(--bad); color: var(--bad); } button.go.danger { background: var(--bad); color: #fff; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .drives { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .badge { font-size: 11px; padding: 0 6px; border-radius: 6px; background: var(--accent-2); color: var(--text); white-space: nowrap; }
+  .badge.hdd { background: #5b6b2e; color: #fff; } .badge.ssd { background: #2b6f69; color: #fff; }
+  .badge.backup { background: #6b4fa8; color: #fff; } .badge.keep { background: var(--good); color: #fff; }
+  .badge.remove { background: var(--warn); color: #111; } .badge.maybe { background: #5d6773; color: #fff; }
+  .badge.broken { background: var(--bad); color: #fff; } .badge.suspect { background: var(--warn); color: #111; }
+  .badge.update { background: var(--warn); color: #111; } .badge.current { background: var(--good); color: #fff; }
+  .copies, .deps { font-size: 12.5px; color: var(--dim); margin-top: 3px; } .deps .risk { color: var(--warn); }
+  .job { margin: 10px 0; font-size: 14px; color: var(--dim); }
+  .grp { border-top: 1px solid var(--line); padding: 10px 0; }
+  .grp .head { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+  .file { display: flex; gap: 8px; align-items: flex-start; padding: 3px 4px; font-size: 13.5px; word-break: break-all; border-radius: 6px; }
+  .file:hover, table.rt tbody tr:hover { background: var(--hover); }
+  .file .why { color: var(--dim); font-size: 12.5px; }
+  .note { color: var(--warn); font-size: 12.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  td, th { text-align: left; padding: 6px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; white-space: nowrap; }
+  table.rt thead th { position: sticky; top: 0; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--line); }
+  table.rt th.sortable { cursor: pointer; user-select: none; } table.rt th.sortable:hover { color: var(--text); }
+  table.rt th.cb, table.rt td.cb { width: 28px; }
+  td.path { word-break: break-all; } td.num { white-space: nowrap; }
+  .tools { position: relative; display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .tools input[type=search] { min-width: 220px; }
+  .pop { position: absolute; right: 0; top: 34px; z-index: 20; background: var(--panel); border: 1px solid var(--line);
+         border-radius: 10px; padding: 10px 12px; min-width: 300px; max-height: 70vh; overflow: auto; box-shadow: 0 8px 30px #0007; }
+  .pop h4 { margin: 4px 0 6px; font-size: 13px; color: var(--dim); font-weight: 600; }
+  .pop label { display: flex; padding: 2px 0; }
+  .pop .ex { display: flex; gap: 8px; align-items: center; font-size: 12.5px; word-break: break-all; padding: 2px 0; }
+  .sticky { position: sticky; bottom: 0; z-index: 4; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line);
+            display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .ctx { position: fixed; z-index: 50; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 4px;
+         min-width: 250px; box-shadow: 0 8px 30px #0008; display: none; }
+  .ctx button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text); padding: 7px 10px;
+                border-radius: 6px; cursor: pointer; font-size: 13.5px; }
+  .ctx button:hover:not(:disabled) { background: var(--hover); } .ctx button:disabled { color: var(--dim); cursor: default; }
+  .ctx hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+  .toast { position: fixed; right: 16px; bottom: 16px; z-index: 60; background: var(--panel); border: 1px solid var(--line);
+           border-radius: 10px; padding: 10px 14px; max-width: 420px; font-size: 13.5px; box-shadow: 0 8px 30px #0007; display: none; }
+  .dim { color: var(--dim); } .ok { color: var(--good); } .err { color: var(--bad); }
+  .stale { font-size: 12.5px; color: var(--dim); margin: 6px 0; }
+  .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .top nav.links { border: 0; margin: 0; } .top nav.links a { color: var(--dim); text-decoration: none; padding: 4px 10px; border-radius: 8px; }
+  .top nav.links a.on, .top nav.links a:hover { color: var(--text); background: var(--panel); }
+  #jobsbtn { margin-left: auto; position: relative; } #jobspop { right: 0; top: 40px; min-width: 380px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .stats .card b { display: block; font-size: 20px; }
+  .set h3 { font-size: 15px; margin: 4px 0 8px; } .set .row { margin: 6px 0; }
+  textarea { width: 100%; min-height: 80px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; font: 13px ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1><a href="/" style="display:inline-flex;align-items:center;gap:10px"><img src="/icon.png" alt="" style="width:40px;height:40px;border-radius:9px"><b class="name">Sharx<span>earch</span> File Optimizer</b></a></h1>
+    <nav class="links"><a href="/search">Search</a><a href="/" class="on">File Optimizer</a></nav>
+    <span style="position:relative;margin-left:auto"><button class="alt small" id="jobsbtn">Jobs</button></span>
+  </div>
+  <div class="sub">Finds duplicates and space hogs using your My PC index. Nothing is deleted without asking: removed files go to a
+    quarantine folder on the same drive, every change is logged and can be undone, and space is only freed when you empty the
+    quarantine. Right-click any result for more options.</div>
+  <div class="row" style="margin-bottom:8px">
+    <label><input type="checkbox" id="ai" data-keep checked> AI assistance (local model reviews choices, picks destinations, describes backups)</label>
+    <label><input type="checkbox" id="keeplocal" checked> Keep everything local (never suggest OneDrive; move folders Microsoft put in OneDrive back out)</label>
+  </div>
+  <nav id="tabs">
+    <button data-s="overview" class="on">Drives</button><button data-s="dupes">Duplicates</button>
+    <button data-s="large">Large files</button><button data-s="backups">Backups</button><button data-s="broken">Broken files</button>
+    <button data-s="inst">Installers &amp; updates</button><button data-s="oldos">Old Windows</button><button data-s="folders">Local folders</button>
+    <button data-s="auto">Auto-mode</button><button data-s="history">History &amp; undo</button><button data-s="settings">Settings</button>
+  </nav>
+
+  <section id="overview" class="on">
+    <div class="stats" id="stats"></div>
+    <div id="notices"></div>
+    <div class="drives" id="drives"></div>
+    <h2>Quarantine</h2>
+    <div class="card" id="quar"></div>
+    <div class="dim" id="idx"></div>
+    <div class="dim" id="prot" style="font-size:12.5px;margin-top:6px"></div>
+  </section>
+
+  <section id="dupes">
+    <div class="card">
+      <div class="row"><b>File types</b><span id="d-groups" class="row"></span></div>
+      <div class="row" style="margin-top:6px"><label>Other extensions <input type="text" id="d-exts" data-keep placeholder="e.g. blend, kra" size="14"></label>
+        <label>Min size (MB) <input type="number" id="d-min" data-keep value="1" min="0"></label>
+        <label>Keep copies on separate disks <input type="number" id="d-red" data-keep value="2" min="1" max="5"></label></div>
+      <div class="row" style="margin-top:6px"><b>Drives</b><span id="d-drives" class="row"></span></div>
+      <div style="margin-top:10px"><button class="go" id="d-run">Find duplicates</button></div>
+    </div>
+    <div class="job" id="d-job"></div>
+    <div id="d-out"></div>
+  </section>
+
+  <section id="large">
+    <div class="card">
+      <div class="row"><label>Show <select id="l-mode" data-keep>
+          <option value="all">all large files</option><option value="unused">not opened in</option>
+          <option value="stale">not modified in</option><option value="new">new within</option></select></label>
+        <label><input type="number" id="l-days" data-keep value="0" min="0"> days (0 = all time)</label>
+        <label>Min size (MB) <input type="number" id="l-min" data-keep value="500" min="0"></label></div>
+      <div class="row" style="margin-top:6px"><b>Types</b><span id="l-groups" class="row"></span></div>
+      <div class="row" style="margin-top:6px"><b>Drives</b><span id="l-drives" class="row"></span></div>
+      <div style="margin-top:10px"><button class="go" id="l-run">Find large files</button></div>
+    </div>
+    <div class="job" id="l-job"></div>
+    <div id="l-out"></div>
+  </section>
+
+  <section id="backups">
+    <div class="card">
+      Finds folders named like backups (backup, bak, archive, old laptop, File History…) and packs each into a verified
+      <b>.7z</b> named with today's date, plus a <b>.txt</b> description beside it: when it was made, the date range of its
+      contents, what's inside by type and folder, a SHA-256 checksum and a file list. Right-click a folder that isn't really a
+      backup (e.g. a program's own snapshots) to hide it from future results.
+      <div class="row" style="margin-top:8px"><b>Drives</b><span id="b-drives" class="row"></span></div>
+      <div style="margin-top:10px"><button class="go" id="b-run">Find backup folders</button></div>
+    </div>
+    <div class="job" id="b-job"></div>
+    <div id="b-out"></div>
+  </section>
+
+  <section id="broken">
+    <div class="card">
+      Checks files for damage <b>before</b> anything tries to open them: cut-off downloads and copies, archives and Office
+      files missing their directory, videos missing their playback index, PDFs without an end marker, files that are all
+      zeros or random data, web/error pages saved under the wrong name, and disk read errors. Only the start and end of each
+      file are read. Password-protected files are skipped, not reported.
+      <div class="row" style="margin-top:8px"><b>Drives</b><span id="k-drives" class="row"></span></div>
+      <div class="row" style="margin-top:6px">
+        <label><input type="checkbox" id="k-check" data-keep checked> Check files that haven't been checked yet (the index also does this after each scan)</label>
+        <label><input type="checkbox" id="k-suspect" data-keep checked> Include "probably damaged"</label></div>
+      <div style="margin-top:10px"><button class="go" id="k-run">Find broken files</button></div>
+    </div>
+    <div class="job" id="k-job"></div>
+    <div id="k-out"></div>
+  </section>
+
+  <section id="inst">
+    <div class="card">
+      <b>Installer files:</b> finds installers (.exe/.msi/.msix) on every drive, including extra Downloads folders copied over
+      from old drives, groups them by product and keeps the newest. Driver installers for hardware this PC doesn't have are all
+      marked. <b>Programs:</b> asks winget which installed programs have updates; pick the ones to update and run them as one
+      batch. Both can run together.
+      <div class="row" style="margin-top:8px"><b>Drives</b><span id="i-drives" class="row"></span></div>
+      <div class="row" style="margin-top:6px">
+        <label><input type="checkbox" id="i-files" data-keep checked> Installer files</label>
+        <label><input type="checkbox" id="i-progs" data-keep checked> Installed programs and their updates (asks winget online)</label>
+        <label><input type="checkbox" id="i-online" data-keep> Also look up newer versions of installer files</label>
+        <label><input type="checkbox" id="i-all" data-keep> Show every installer, not just ones to clean up</label></div>
+      <div style="margin-top:10px"><button class="go" id="i-run">Find installers &amp; updates</button></div>
+    </div>
+    <div class="job" id="i-job"></div>
+    <div id="i-out"></div>
+  </section>
+
+  <section id="oldos">
+    <div class="card">
+      Leftovers of Windows installs that aren't running: <b>Windows.old</b>, Windows on a drive moved from an old PC, and setup
+      and upgrade folders. The system parts (Windows, Program Files, ProgramData) can be deleted: this takes ownership of them
+      through a Windows admin (UAC) prompt and <b>can't be undone</b>. User folders are <b>never deleted</b>. Instead their
+      Desktop, Documents, Pictures and other folders can be merged into your current ones, which can be undone.
+      <div style="margin-top:10px"><button class="go" id="o-run">Look for old Windows installs</button></div>
+    </div>
+    <div class="job" id="o-job"></div>
+    <div id="o-out"></div>
+  </section>
+
+  <section id="folders">
+    <div class="card">
+      Where Windows keeps Desktop, Documents, Downloads, Pictures, Music and Videos. With <b>Keep everything local</b> on,
+      folders that OneDrive took over are moved back to local folders. Shortcuts and program settings pointing at the old
+      places are updated, and a link is left behind so nothing loses its files.
+      <div style="margin-top:10px"><button class="go" id="f-run">Check my folders</button></div>
+    </div>
+    <div class="job" id="f-job"></div>
+    <div id="f-out"></div>
+  </section>
+
+  <section id="auto">
+    <div class="card">
+      <p style="margin-top:0">Auto-mode runs the analyses and applies only the confident suggestions, as <b>one run you can
+        undo</b> from History:</p>
+      <label><input type="checkbox" id="a-dupes" data-keep checked> Quarantine duplicate copies (redundancy rules apply: backups on
+        other disks are kept)</label><br>
+      <label><input type="checkbox" id="a-large" data-keep> Move large files not opened in <input type="number" id="a-days" data-keep value="0" min="0"> days
+        (0 = all time) to folders with similar files (only when the destination is a strong match)</label>
+      <div class="row" style="margin-top:6px"><b>Types</b><span id="a-groups" class="row"></span></div>
+      <div class="row" style="margin-top:6px"><b>Drives</b><span id="a-drives" class="row"></span></div>
+      <div style="margin-top:10px"><button class="go" id="a-run">Run auto-mode</button></div>
+    </div>
+    <div class="job" id="a-job"></div>
+  </section>
+
+  <section id="history">
+    <div id="h-out"></div>
+  </section>
+
+  <section id="settings" class="set">
+    <div class="card">
+      <h3>AI assistance (optional, local only)</h3>
+      <div class="dim">Uses an OpenAI-compatible server running on this PC, such as LM Studio. Nothing is sent anywhere else, and every
+        feature works without it. Smaller models are fine for this job.</div>
+      <div class="row"><label><input type="checkbox" id="s-ai"> Use the local AI</label>
+        <label>Server <input type="text" id="s-aiurl" size="26"></label>
+        <label>Model <input type="text" id="s-aimodel" size="28" placeholder="(whatever the server has loaded)"></label>
+        <button class="alt small" id="s-aitest">Test connection</button><span class="dim" id="s-aires"></span></div>
+      <div class="dim" id="s-aisuggest"></div>
+    </div>
+    <div class="card">
+      <h3>Index</h3>
+      <div class="row"><label>Refresh the index every <input type="number" id="s-hours" min="0" step="1"> hours (0 = only when you press Rescan)</label></div>
+      <div class="row dim" id="s-where"></div>
+      <div class="row"><label>Files with unrecognised extensions <select id="s-unknown"><option value="name-only">listed by name only</option><option value="skip">left out</option></select></label></div>
+      <div>Folders to leave out of the index (one per line):</div><textarea id="s-exclude"></textarea>
+    </div>
+    <div class="card">
+      <h3>Optimizer</h3>
+      <div class="row"><label>Keep copies on separate disks (duplicates) <input type="number" id="s-red" min="1" max="5"></label></div>
+      <div>Never touch paths containing (one per line, e.g. a game you keep installed several times):</div><textarea id="s-protect"></textarea>
+    </div>
+    <div class="card">
+      <h3>Automatic tasks (all off by default)</h3>
+      <div class="row"><label><input type="checkbox" id="s-weekly"> Weekly check: runs Broken files, Duplicates and Installers once a week and shows a summary on the Drives tab. Read-only: nothing is moved.</label></div>
+      <div class="row"><label>Empty quarantine runs older than <input type="number" id="s-expiry" min="0"> days into the Recycle Bin automatically (0 = never)</label></div>
+      <div class="row"><label><input type="checkbox" id="s-dl"> Watch Downloads: when a newer installer of the same program arrives, suggest removing the older ones (you confirm on the Drives tab)</label></div>
+    </div>
+    <div class="sticky"><button class="go" id="s-save">Save settings</button><span class="dim" id="s-msg"></span></div>
+  </section>
+</main>
+<div class="ctx" id="ctx"></div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+const fmt = b => { b = Number(b || 0); const u = ["B","KB","MB","GB","TB"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 1 : 0) + " " + u[i]; };
+const day = t => t ? new Date(t * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "?";
+const ai = () => $("#ai").checked;
+const base = p => p.split("\\").pop();
+const dirOf = p => p.slice(0, p.length - base(p).length).replace(/\\$/, "");
+const vkey = v => String(v || "").split(/[^0-9]+/).filter(Boolean).slice(0, 4).map(n => n.padStart(8, "0")).join(".");
+let DRIVES = [];
+
+// ---------------- persistence (filters, table layouts) in this browser
+const LS = { get(k, d) { try { const v = JSON.parse(localStorage.getItem("sx." + k)); return v == null ? d : v; } catch { return d; } },
+             set(k, v) { localStorage.setItem("sx." + k, JSON.stringify(v)); } };
+function keepInputs() {
+  document.querySelectorAll("[data-keep]").forEach(e => {
+    const v = LS.get("in." + e.id, null);
+    if (v != null) { if (e.type === "checkbox") e.checked = v; else e.value = v; }
+    e.addEventListener("change", () => LS.set("in." + e.id, e.type === "checkbox" ? e.checked : e.value));
+  });
+}
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === b.dataset.s));
+  LS.set("tab", b.dataset.s);
+  if (b.dataset.s === "history") history_(); else if (b.dataset.s === "overview") overview();
+  else if (b.dataset.s === "settings") loadSettings(); else restoreLast(b.dataset.s);
+});
+
+async function api(path, body) {
+  const r = await fetch("/opt/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  if (!r.ok) throw new Error((await r.text()) || r.status);
+  return r.json();
+}
+async function runJob(kind, params, box) {
+  const { id } = await api("job", { kind, params });
+  box.replaceChildren(el("span", "", "Starting…"));
+  const cancel = el("button", "alt small", "Cancel"); cancel.style.marginLeft = "10px";
+  cancel.onclick = () => api("cancel", { id });
+  while (true) {
+    await new Promise(r => setTimeout(r, 1200));
+    const j = await api("job?id=" + id);
+    if (j.state === "done" || j.state === "error" || j.state === "cancelled") {
+      box.replaceChildren(el("span", j.state === "error" ? "err" : "ok", j.state === "error" ? "Failed: " + j.error : j.state === "cancelled" ? "Cancelled." : "Done."));
+      return j;
+    }
+    box.replaceChildren(el("span", "", `${j.state === "queued" ? "Waiting for another job…" : Math.round(j.progress * 100) + "%"} ${j.message || ""}`), cancel);
+  }
+}
+const toastEl = $("#toast"); let toastTimer;
+function toast(msg, cls = "") { toastEl.replaceChildren(el("span", cls, msg)); toastEl.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.style.display = "none", 6000); }
+async function quick(kind, params, done) {   // one-off action from a context menu; progress in the toast
+  toastEl.style.display = "block"; clearTimeout(toastTimer);
+  const j = await runJob(kind, params, toastEl);
+  toastTimer = setTimeout(() => toastEl.style.display = "none", 6000);
+  if (done) done(j); return j;
+}
+
+// filter checkbox rows, with an "All" toggle
+function checks(target, items, name, checked = () => false, label = x => x) {
+  const box = $(target); box.replaceChildren();
+  const saved = LS.get("pick." + name, null);
+  const allL = el("label", "all"); const all = el("input"); all.type = "checkbox"; allL.append(all, "All"); box.append(allL);
+  const sync = () => { const cs = [...box.querySelectorAll(`input[name="${name}"]`)]; all.checked = cs.every(c => c.checked); all.indeterminate = !all.checked && cs.some(c => c.checked);
+                       LS.set("pick." + name, cs.filter(c => c.checked).map(c => c.value)); };
+  items.forEach(x => { const l = el("label"); const c = el("input"); c.type = "checkbox"; c.value = x; c.name = name;
+    c.checked = saved ? saved.includes(x) : checked(x); c.onchange = sync; l.append(c, label(x)); box.append(l); });
+  all.onchange = () => { box.querySelectorAll(`input[name="${name}"]`).forEach(c => c.checked = all.checked); sync(); };
+  sync();
+}
+const picked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(c => c.value);
+
+// ---------------- right-click menu
+const ctx = $("#ctx");
+function hideMenu() { ctx.style.display = "none"; }
+document.addEventListener("click", hideMenu); document.addEventListener("scroll", hideMenu, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape") hideMenu(); });
+function showMenu(e, items) {
+  e.preventDefault(); ctx.replaceChildren();
+  items.filter(Boolean).forEach(it => {
+    if (it === "-") { if (ctx.lastChild && ctx.lastChild.tagName !== "HR") ctx.append(el("hr")); return; }
+    const b = el("button", "", it.label); b.disabled = !!it.disabled; b.onclick = ev => { ev.stopPropagation(); hideMenu(); it.run(); }; ctx.append(b);
+  });
+  if (ctx.lastChild && ctx.lastChild.tagName === "HR") ctx.lastChild.remove();
+  ctx.style.display = "block";
+  const w = ctx.offsetWidth, h = ctx.offsetHeight;
+  ctx.style.left = Math.min(e.clientX, innerWidth - w - 8) + "px"; ctx.style.top = Math.min(e.clientY, innerHeight - h - 8) + "px";
+}
+const NOUN = { dupes: "a duplicate", large: "a large file to deal with", backups: "a backup", broken: "broken",
+               installers: "a spare installer", programs: "a program to track", oldos: "old Windows" };
+async function exclude(category, path, removed) {
+  await api("exclude", { category, path, on: true });
+  toast(`Hidden from future ${category} results: ${path}. Undo in the ⚙ menu of the table.`, "ok"); if (removed) removed();
+}
+// standard menu for a file or folder row
+function pathMenu(path, category, { isDir = false, extra = [], removed, canMove = true } = {}) {
+  const name = base(path);
+  return [
+    { label: "Open file location", run: () => api("reveal", { path }).catch(() => toast("It isn't there any more.", "err")) },
+    { label: "Copy path", run: () => navigator.clipboard.writeText(path).then(() => toast("Path copied.", "ok")) },
+    "-", ...extra, "-",
+    canMove && { label: `Quarantine ${isDir ? "folder" : "file"} (undoable)`, run: () => {
+      if (!confirm(`Move ${name} to quarantine? Undo from History.`)) return;
+      quick("apply", { ops: [{ op: "quarantine", src: path }], label: `Quarantined ${name}` }, j => { if (j.result && j.result.done && removed) removed(); }); } },
+    canMove && { label: "Delete to Recycle Bin", run: () => {
+      if (!confirm(`Send ${name} to the Recycle Bin? Restore it from there if needed.`)) return;
+      quick("apply", { ops: [{ op: "recycle", src: path }], label: `Recycle Bin: ${name}` }, j => { if (j.result && j.result.done && removed) removed(); }); } },
+    "-",
+    category && { label: `Not ${NOUN[category]}: hide this ${isDir ? "folder" : "file"} from future results`, run: () => exclude(category, path, removed) },
+    category && { label: `Not ${NOUN[category]}: hide everything in ${isDir ? "this folder's parent" : "this folder"}`,
+                  run: () => exclude(category, (isDir ? dirOf(path) : dirOf(path)) + "\\", removed) },
+  ];
+}
+
+// ---------------- results table: select all, sticky sortable header, filter, column settings, CSV, right-click
+const LIMIT = 3000;
+function Table({ id, category, rows, cols, check, key = r => r.path, menu, onSelect }) {
+  const cfg = LS.get("tbl." + id, {});
+  let sortKey = cfg.sort || null, dir = cfg.dir || 1; const hidden = new Set(cfg.hidden || cols.filter(c => c.off).map(c => c.key));
+  const st = new Map(rows.map(r => [key(r), { r, on: check ? !!(check.initial && check.initial(r)) : false,
+                                              dis: !!(check && check.disabled && check.disabled(r)) }]));
+  const wrap = el("div"); const tools = el("div", "tools");
+  const filter = el("input"); filter.type = "search"; filter.placeholder = "Filter these results…";
+  const info = el("span", "dim"); const gear = el("button", "alt small", "⚙ Columns & hidden items");
+  const csv = el("button", "alt small", "Export CSV"); const spacer = el("span"); spacer.style.flex = "1";
+  tools.append(filter, info, spacer, csv, gear);
+  const table = el("table", "rt"); const thead = el("thead"); const tbody = el("tbody"); table.append(thead, tbody);
+  wrap.append(tools, table);
+  let view = [], anchor = null;
+  const save = () => LS.set("tbl." + id, { sort: sortKey, dir, hidden: [...hidden] });
+  const vis = () => cols.filter(c => !hidden.has(c.key));
+  const text = s => s.t || (s.t = cols.map(c => c.csv ? c.csv(s.r) : c.sort ? c.sort(s.r) : "").join(" ").toLowerCase());
+  function compute() {
+    const q = filter.value.trim().toLowerCase();
+    view = [...st.keys()].filter(k => !q || text(st.get(k)).includes(q));
+    const c = cols.find(c => c.key === sortKey);
+    if (c && c.sort) view.sort((a, b) => { const x = c.sort(st.get(a).r), y = c.sort(st.get(b).r); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+  }
+  function head() {
+    const tr = el("tr");
+    if (check) { const th = el("th", "cb"); const all = el("input"); all.type = "checkbox"; all.title = "Select all shown";
+      const sel = view.filter(k => !st.get(k).dis);
+      all.checked = sel.length > 0 && sel.every(k => st.get(k).on); all.indeterminate = !all.checked && sel.some(k => st.get(k).on);
+      all.onchange = () => { sel.forEach(k => st.get(k).on = all.checked); paint(); }; th.append(all); tr.append(th); }
+    for (const c of vis()) {
+      const th = el("th", c.sort ? "sortable" : "", c.label);
+      if (c.sort) { if (sortKey === c.key) th.append(dir > 0 ? " ▲" : " ▼");
+        th.onclick = () => { if (sortKey === c.key) dir = -dir; else { sortKey = c.key; dir = c.desc ? -1 : 1; } save(); paint(); }; }
+      tr.append(th);
+    }
+    thead.replaceChildren(tr);
+  }
+  function rowEl(k) {
+    const s = st.get(k), tr = el("tr");
+    if (check) { const td = el("td", "cb"); const c = el("input"); c.type = "checkbox"; c.checked = s.on; c.disabled = s.dis;
+      c.onclick = e => { const i = view.indexOf(k);
+        if (e.shiftKey && anchor != null) { const j = view.indexOf(anchor); const [a, b] = i < j ? [i, j] : [j, i];
+          view.slice(a, b + 1).forEach(x => { if (!st.get(x).dis) st.get(x).on = c.checked; }); }
+        else s.on = c.checked;
+        anchor = k; paint(); };
+      td.append(c); tr.append(td); }
+    for (const c of vis()) { const td = el("td", c.cls || ""); const v = c.render ? c.render(s.r, api_) : (c.sort ? c.sort(s.r) : "");
+      if (v instanceof Node) td.append(v); else td.textContent = v == null ? "" : v; tr.append(td); }
+    if (menu) tr.oncontextmenu = e => showMenu(e, menu(s.r, () => api_.remove([k])));
+    return tr;
+  }
+  function paint() {
+    compute(); head();
+    const frag = document.createDocumentFragment(); view.slice(0, LIMIT).forEach(k => frag.append(rowEl(k))); tbody.replaceChildren(frag);
+    const on = [...st.values()].filter(s => s.on), size = on.reduce((a, s) => a + (Number(s.r.size) || 0), 0);
+    info.textContent = `${view.length.toLocaleString()} of ${st.size.toLocaleString()} shown` + (view.length > LIMIT ? ` (first ${LIMIT} listed; filter to narrow)` : "") +
+      (check ? ` · ${on.length} selected${size ? " · " + fmt(size) : ""}` : "");
+    if (onSelect) onSelect(on.map(s => s.r));
+  }
+  let ft; filter.oninput = () => { clearTimeout(ft); ft = setTimeout(paint, 150); };
+  csv.onclick = () => {
+    const vc = vis(), esc = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+    const lines = [vc.map(c => esc(c.label)).join(",")].concat(view.map(k => vc.map(c => esc(c.csv ? c.csv(st.get(k).r) : c.sort ? c.sort(st.get(k).r) : "")).join(",")));
+    const a = el("a"); a.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv" })); a.download = id + ".csv"; a.click();
+  };
+  gear.onclick = async e => {
+    e.stopPropagation(); const old = tools.querySelector(".pop"); if (old) { old.remove(); return; }
+    const pop = el("div", "pop"); pop.onclick = ev => ev.stopPropagation();
+    pop.append(el("h4", "", "Columns (and sort options) to show"));
+    cols.forEach(c => { const l = el("label"); const cb = el("input"); cb.type = "checkbox"; cb.checked = !hidden.has(c.key);
+      cb.onchange = () => { cb.checked ? hidden.delete(c.key) : hidden.add(c.key); if (!cb.checked && sortKey === c.key) sortKey = null; save(); paint(); };
+      l.append(cb, c.label + (c.sort ? "" : " (not sortable)")); pop.append(l); });
+    if (category) {
+      pop.append(el("h4", "", "Hidden from these results (marked as not belonging here)"));
+      const list = el("div"); pop.append(list);
+      const items = (await api("excludes?category=" + category)).items;
+      if (!items.length) list.append(el("div", "dim", "Nothing hidden."));
+      items.forEach(p => { const row = el("div", "ex"); const b = el("button", "alt small", "Show again");
+        b.onclick = async () => { await api("exclude", { category, path: p, on: false }); row.remove(); toast("It will show up in the next search.", "ok"); };
+        row.append(b, el("span", "", p)); list.append(row); });
+    }
+    tools.append(pop);
+    const close = () => { pop.remove(); document.removeEventListener("click", close); }; document.addEventListener("click", close);
+  };
+  const api_ = {
+    el: wrap, paint,
+    selected: () => [...st.values()].filter(s => s.on && !s.dis).map(s => s.r),
+    remove(keys) { keys.forEach(k => st.delete(k)); paint(); },
+    rowsAll: () => [...st.values()].map(s => s.r),
+  };
+  paint();
+  return api_;
+}
+
+// ---------------- drives / overview
+$("#keeplocal").onchange = () => api("settings", { keep_local: $("#keeplocal").checked });
+async function overview() {
+  const d = await api("drives"); DRIVES = d.drives;
+  if (d.settings) $("#keeplocal").checked = d.settings.keep_local !== false;
+  const g = $("#drives"); g.replaceChildren();
+  for (const x of d.drives) {
+    const c = el("div", "card"); const used = x.total - x.free;
+    const h = el("div", "row"); h.append(el("b", "", x.drive), el("span", "dim", x.label || ""), el("span", "badge " + (x.media || "").toLowerCase(), x.media));
+    const bar = el("div", "bar"); const i = el("i"); i.style.width = (100 * used / x.total).toFixed(1) + "%"; bar.append(i);
+    c.append(h, el("div", "dim", `${fmt(x.free)} free of ${fmt(x.total)} · disk ${x.disk} · ${x.model}`), bar); g.append(c);
+  }
+  const sv = d.stats || {}; const S = $("#stats"); S.replaceChildren();
+  [["Space reclaimed", fmt(sv.removed_bytes), `${Number(sv.removed_files || 0).toLocaleString()} files removed or quarantined`],
+   ["Freed for good", fmt(sv.freed_bytes), "emptied from quarantine"],
+   ["Tidied", fmt(sv.moved_bytes), `${Number(sv.moved_files || 0).toLocaleString()} files moved`],
+   ["Runs", String(sv.runs || 0), "each one listed in History"]].forEach(([a, b, c]) => { const k = el("div", "card"); k.append(el("span", "dim", a), el("b", "", b), el("span", "dim", c)); S.append(k); });
+  const N = $("#notices"); N.replaceChildren();
+  const sum = await api("summary").catch(() => ({}));
+  if (sum.when) N.append(el("div", "card", `Weekly check (${day(sum.when)}): ${sum.broken} damaged and ${sum.suspect} probably damaged files · ${sum.dupe_sets} sets of duplicates (${fmt(sum.dupe_reclaim)} reclaimable) · ${fmt(sum.installer_reclaim)} of old installers · ${fmt(sum.quarantine_bytes)} in quarantine. Open the tabs for details.`));
+  const dls = await api("downloads").catch(() => ({}));
+  if (dls.suggestions && dls.suggestions.length) {
+    const c = el("div", "card"); c.append(el("b", "", "Downloads: newer installers arrived"));
+    dls.suggestions.forEach(sg => { const row = el("div", "row"); const st = el("span", "dim");
+      const b = el("button", "alt small", `Quarantine ${sg.older.length} older`);
+      b.onclick = async () => { if (!confirm(`Quarantine ${sg.older.map(o => o.name).join(", ")}? Keeps ${sg.keep.name}. Undo from History.`)) return;
+        const j = await runJob("apply", { ops: sg.older.map(o => ({ op: "quarantine", src: o.path, size: o.size, mtime: o.mtime, reason: "older installer in Downloads" })), label: `Downloads: older ${sg.product}` }, st);
+        if (j.result) b.disabled = true; };
+      row.append(el("span", "", `${sg.product}: keep ${sg.keep.name}; older: ${sg.older.map(o => o.name).join(", ")}`), b, st); c.append(row); });
+    N.append(c);
+  }
+  const q = $("#quar"); q.replaceChildren();
+  const total = d.quarantine.reduce((a, b) => a + b.size, 0);
+  q.append(el("div", "", total ? `${fmt(total)} in quarantine (${d.quarantine.map(x => x.drive + " " + fmt(x.size)).join(", ")})`
+                               : "The quarantine is empty."));
+  if (total) {
+    const row = el("div", "row"); row.style.marginTop = "8px";
+    const days = el("input"); days.type = "number"; days.min = 0; days.value = LS.get("purgeDays", 0);
+    days.onchange = () => LS.set("purgeDays", +days.value);
+    const b = el("button", "alt danger", "Empty quarantine to Recycle Bin"); const st = el("span", "dim");
+    b.onclick = async () => {
+      const what = +days.value > 0 ? `quarantined runs older than ${days.value} days` : "everything in quarantine";
+      if (!confirm(`Send ${what} to the Recycle Bin? Those runs can no longer be undone from here.`)) return;
+      await runJob("purge", { days: +days.value }, st); overview();
+    };
+    row.append(el("span", "dim", "runs older than"), days, el("span", "dim", "days (0 = all)"), b, st); q.append(row);
+  }
+  const s = d.index;
+  $("#idx").textContent = s.state === "checking-files" ? `My PC index: all files listed; checking files for damage ${Number(s.checks_done || 0).toLocaleString()}/${Number(s.checks_total || 0).toLocaleString()}.`
+                       : s.state === "reading-pdfs" ? `My PC index: all files listed; reading PDF text ${s.pdfs_done}/${s.pdfs_total}.`
+                       : s.state === "scanning" || s.running ? `My PC index: still scanning (${Number(s.seen || 0).toLocaleString()} files checked, now on ${s.root || "?"}). Results cover what's indexed so far.`
+                       : `My PC index: ${Number(s.total || 0).toLocaleString()} files, updated ${day(s.finished)}.`;
+  $("#prot").textContent = "Never touched: system & program folders, AppData, game libraries, and " + d.protected.join(", ") + " (edit optimizer.json to add more).";
+  const dl = DRIVES.map(x => x.drive), dlabel = x => x + " " + ((DRIVES.find(d => d.drive === x) || {}).media || "");
+  for (const p of ["d", "l", "b", "a", "k", "i"]) checks(`#${p}-drives`, dl, p + "-drv", () => true, dlabel);
+  const common = ["images", "videos", "audio", "documents", "archives", "disk images"];
+  checks("#d-groups", d.groups, "d-grp", g => common.includes(g));
+  checks("#l-groups", d.groups.concat(["other"]), "l-grp", () => true);
+  checks("#a-groups", d.groups, "a-grp", g => common.includes(g));
+}
+
+// last results survive reloads (kept by the agent until it restarts)
+const RENDER = { dupes: ["dupes", r => renderDupes(r)], large: ["large", r => renderLarge(r)], backups: ["backups", r => renderBackups(r)],
+                 broken: ["broken", r => renderBroken(r)], inst: ["installers", r => renderInst(r, null)], oldos: ["oldos", r => renderOldOS(r)],
+                 folders: ["folders", r => renderFolders(r)] };
+const OUT = { dupes: "#d-out", large: "#l-out", backups: "#b-out", broken: "#k-out", inst: "#i-out", oldos: "#o-out", folders: "#f-out" };
+async function restoreLast(tab) {
+  if (!RENDER[tab] || $(OUT[tab]).childNodes.length) return;
+  const [kind, fn] = RENDER[tab];
+  const last = await api("last?kind=" + kind).catch(() => ({}));
+  let progs = null;
+  if (tab === "inst") progs = (await api("last?kind=programs").catch(() => ({}))).result || null;
+  if (!last.result && !progs) return;
+  if (tab === "inst") renderInst(last.result || null, progs); else fn(last.result);
+  $(OUT[tab]).prepend(el("div", "stale", `Results from ${new Date((last.finished || Date.now() / 1000) * 1000).toLocaleString()}. Run again to refresh.`));
+}
+
+// ---------------- duplicates (grouped; select all / sort / filter / right-click)
+$("#d-run").onclick = async () => {
+  const exts = $("#d-exts").value.split(/[\s,]+/).filter(Boolean);
+  const j = await runJob("dupes", { groups: picked("d-grp"), exts, drives: picked("d-drv"), min_size: +$("#d-min").value * 1048576,
+                                    redundancy: +$("#d-red").value, ai: ai() }, $("#d-job"));
+  if (j.result) renderDupes(j.result);
+};
+function renderDupes(r) {
+  const out = $("#d-out"); out.replaceChildren();
+  out.append(el("div", "card", `${r.groups.length} sets of identical files · ${fmt(r.wasted)} in extra copies · ${fmt(r.reclaim)} can be reclaimed while keeping your redundancy`));
+  const tools = el("div", "tools"); const filter = el("input"); filter.type = "search"; filter.placeholder = "Filter by name or folder…";
+  const sort = el("select"); [["reclaim", "Most space to reclaim"], ["size", "Largest files"], ["copies", "Most copies"], ["name", "Name"], ["group", "Type"]].forEach(([v, t]) => sort.append(new Option("Sort: " + t, v)));
+  sort.value = LS.get("dupSort", "reclaim"); sort.onchange = () => { LS.set("dupSort", sort.value); draw(); };
+  const allSug = el("button", "alt small", "Select all suggested"), none = el("button", "alt small", "Select none");
+  tools.append(filter, sort, allSug, none); out.append(tools);
+  const list = el("div"); out.append(list);
+  const sel = new Map();                      // path -> {size, mtime, group}
+  r.groups.forEach((g, gi) => g.remove.forEach(x => sel.set(x.path, gi)));
+  let groups = r.groups.map((g, gi) => ({ ...g, gi }));
+  function draw() {
+    const q = filter.value.trim().toLowerCase(), s = sort.value;
+    const gs = groups.filter(g => !q || g.files.some(f => f.path.toLowerCase().includes(q)))
+      .sort((a, b) => s === "size" ? b.size - a.size : s === "copies" ? b.files.length - a.files.length : s === "name" ? a.name.localeCompare(b.name) : s === "group" ? a.group.localeCompare(b.group) : b.reclaim - a.reclaim);
+    list.replaceChildren();
+    for (const g of gs.slice(0, 600)) {
+      const box = el("div", "grp"); const head = el("div", "head");
+      head.append(el("b", "", g.name), el("span", "dim", `${fmt(g.size)} × ${g.files.length} · ${g.group}`)); box.append(head);
+      for (const f of g.files) {
+        const rm = g.remove.find(x => x.path === f.path);
+        const row = el("div", "file"); const c = el("input"); c.type = "checkbox"; c.checked = sel.has(f.path);
+        const badge = el("span", "badge " + (c.checked ? "remove" : "keep"), c.checked ? "remove" : "keep");
+        c.onchange = () => { if (c.checked && g.files.every(x => x.path === f.path || sel.has(x.path))) { c.checked = false; alert("At least one copy has to stay."); return; }
+          c.checked ? sel.set(f.path, g.gi) : sel.delete(f.path); badge.textContent = c.checked ? "remove" : "keep"; badge.className = "badge " + (c.checked ? "remove" : "keep"); total(); };
+        const txt = el("div"); txt.append(f.path, el("div", "why", `${f.drive} · disk ${f.disk} · modified ${day(f.mtime)}` + (rm ? " · " + rm.reason : "")));
+        row.append(c, badge); if (f.backup) row.append(el("span", "badge backup", "backup")); row.append(txt);
+        row.oncontextmenu = e => showMenu(e, pathMenu(f.path, "dupes", { removed: () => { g.files = g.files.filter(x => x.path !== f.path); sel.delete(f.path); if (g.files.length < 2) groups = groups.filter(x => x !== g); draw(); } }));
+        box.append(row);
+      }
+      (g.notes || []).forEach(n => box.append(el("div", "note", n)));
+      list.append(box);
+    }
+    if (gs.length > 600) list.append(el("div", "dim", `Showing 600 of ${gs.length} sets; filter to narrow.`));
+    total();
+  }
+  allSug.onclick = () => { sel.clear(); groups.forEach(g => g.remove.forEach(x => { if (g.files.some(f => f.path === x.path)) sel.set(x.path, g.gi); })); draw(); };
+  none.onclick = () => { sel.clear(); draw(); };
+  let ft; filter.oninput = () => { clearTimeout(ft); ft = setTimeout(draw, 150); };
+  const bar = el("div", "sticky"); const sum = el("span"); const go = el("button", "go", "Quarantine selected"); const st = el("span", "dim");
+  bar.append(go, sum, st); out.append(bar);
+  function total() { let n = 0, b = 0; groups.forEach(g => g.files.forEach(f => { if (sel.has(f.path)) { n++; b += g.size; } })); sum.textContent = `${n} files · ${fmt(b)}`; }
+  go.onclick = async () => {
+    const ops = []; groups.forEach(g => { const kept = g.files.find(f => !sel.has(f.path));
+      g.files.forEach(f => { if (sel.has(f.path)) ops.push({ op: "quarantine", src: f.path, size: g.size, mtime: f.mtime, reason: "duplicate", redirect_to: kept && kept.path }); }); });
+    if (!ops.length || !confirm(`Move ${ops.length} duplicate files to quarantine? Shortcuts to them are pointed at the kept copy. Undo from History.`)) return;
+    const j = await runJob("apply", { ops, label: `Duplicates: ${ops.length} copies` }, st);
+    if (j.result) st.textContent = `Moved ${j.result.done}, failed ${j.result.failed}. Undo from History.`;
+  };
+  draw();
+}
+
+// ---------------- large files
+$("#l-run").onclick = async () => {
+  const j = await runJob("large", { drives: picked("l-drv"), groups: picked("l-grp"), mode: $("#l-mode").value, days: +$("#l-days").value,
+                                    min_size: +$("#l-min").value * 1048576, ai: ai() }, $("#l-job"));
+  if (j.result) renderLarge(j.result);
+};
+function renderLarge(r) {
+  const out = $("#l-out"); out.replaceChildren();
+  out.append(el("div", "card", `${r.files.length} files · ${fmt(r.total)}`));
+  for (const f of r.files) { f._dest = f.ai_dir != null ? f.ai_dir : ((f.suggest[0] || {}).dir || ""); f._link = !!(f.deps && f.deps.link); }
+  const t = Table({ id: "large", category: "large", rows: r.files,
+    check: { initial: f => false },
+    menu: (f, removed) => pathMenu(f.path, "large", { removed }),
+    cols: [
+      { key: "name", label: "File", sort: f => f.name.toLowerCase(), csv: f => f.path, cls: "path", render: f => {
+        const d = el("div"); d.append(el("div", "", f.name), el("div", "dim", f.dir));
+        if (f.backup) d.append(el("span", "badge backup", "backup"));
+        if (f.deps) { const dp = el("div", "deps"); f.deps.risks.forEach(x => dp.append(el("div", "risk", "⚠ " + x)));
+          if (f.deps.refs) dp.append(el("div", "", `↪ ${f.deps.shortcuts.length} shortcuts, ${f.deps.registry.length} settings, ${f.deps.files.length} files point here: they'll be updated`));
+          d.append(dp); }
+        return d; } },
+      { key: "size", label: "Size", sort: f => f.size, desc: true, cls: "num", render: f => fmt(f.size) },
+      { key: "mtime", label: "Modified", sort: f => f.mtime, desc: true, cls: "num", render: f => day(f.mtime) },
+      { key: "atime", label: "Opened", sort: f => f.atime, desc: true, cls: "num", render: f => day(f.atime) },
+      { key: "ctime", label: "Created", sort: f => f.ctime, desc: true, cls: "num", render: f => day(f.ctime), off: true },
+      { key: "type", label: "Type", sort: f => f.group + "." + f.ext, render: f => `${f.group} (.${f.ext})` },
+      { key: "drive", label: "Drive", sort: f => f.drive, render: f => `${f.drive} ${f.media || ""}` },
+      { key: "dest", label: "Move to", render: f => {
+        const d = el("div"); const sel = el("select"); sel.style.maxWidth = "300px";
+        sel.append(new Option("— leave it here —", ""));
+        f.suggest.forEach(s => sel.append(new Option((s.dir === f.ai_dir ? "★ " : "") + s.dir, s.dir)));
+        sel.append(new Option("Other folder…", "__custom"));
+        const custom = el("input"); custom.type = "text"; custom.placeholder = "D:\\Folder"; custom.size = 24;
+        const known = f._dest === "" || f.suggest.some(s => s.dir === f._dest);
+        sel.value = known ? f._dest : "__custom"; custom.hidden = known; custom.value = known ? "" : f._dest;
+        sel.onchange = () => { custom.hidden = sel.value !== "__custom"; f._dest = sel.value === "__custom" ? custom.value.trim() : sel.value; };
+        custom.oninput = () => f._dest = custom.value.trim();
+        const lk = el("input"); lk.type = "checkbox"; lk.checked = f._link; lk.onchange = () => f._link = lk.checked;
+        const lkl = el("label"); lkl.append(lk, " leave a link at the old place");
+        d.append(sel, custom, lkl); if (f.ai_reason) d.append(el("div", "dim", "AI: " + f.ai_reason)); return d; } },
+    ] });
+  out.append(t.el);
+  const bar = el("div", "sticky"); const go = el("button", "go", "Move selected"); const st = el("span", "dim"); bar.append(go, st); out.append(bar);
+  go.onclick = async () => {
+    const sel = t.selected().filter(f => f._dest);
+    const ops = sel.map(f => ({ op: "move", src: f.path, dst_dir: f._dest, size: f.size, mtime: f.mtime, link: f._link, redirect: true }));
+    if (!ops.length) { alert("Select files that have a destination."); return; }
+    if (!confirm(`Move ${ops.length} files? Cross-drive moves are copied, verified, then removed from the source. Shortcuts and settings pointing at them are updated. Undo from History.`)) return;
+    const j = await runJob("apply", { ops, label: `Moved ${ops.length} large files` }, st);
+    if (j.result) st.textContent = `Moved ${j.result.done}, failed ${j.result.failed}. Undo from History.`;
+  };
+}
+
+// ---------------- backups
+$("#b-run").onclick = async () => {
+  const j = await runJob("backups", { drives: picked("b-drv") }, $("#b-job"));
+  if (j.result) renderBackups(j.result);
+};
+function renderBackups(r) {
+  const out = $("#b-out"); out.replaceChildren();
+  if (!r.backups.length) { out.append(el("div", "card", "No backup-labelled folders found in the index.")); return; }
+  const t = Table({ id: "backups", category: "backups", rows: r.backups, check: { initial: () => false },
+    menu: (b, removed) => pathMenu(b.path, "backups", { isDir: true, removed }),
+    cols: [
+      { key: "path", label: "Folder", sort: b => b.path.toLowerCase(), cls: "path", render: b => b.path },
+      { key: "size", label: "Size", sort: b => b.size, desc: true, cls: "num", render: b => fmt(b.size) },
+      { key: "files", label: "Files", sort: b => b.files, desc: true, cls: "num", render: b => Number(b.files).toLocaleString() },
+      { key: "oldest", label: "Oldest file", sort: b => b.oldest, cls: "num", render: b => day(b.oldest) },
+      { key: "newest", label: "Newest file", sort: b => b.newest, desc: true, cls: "num", render: b => day(b.newest) },
+      { key: "types", label: "Mostly", sort: b => Object.keys(b.types).join(","), render: b => Object.keys(b.types).join(", ") },
+    ] });
+  out.append(t.el);
+  const opts = el("div", "card"); opts.innerHTML = `<div class="row">
+    <label>Save archives to <input type="text" id="b-dest" placeholder="(next to each folder)" size="28"></label>
+    <label>Compression <select id="b-level"><option value="3">fast</option><option value="5" selected>normal</option><option value="9">max (slow)</option></select></label>
+    <label><input type="checkbox" id="b-q"> Quarantine the original folder after the archive is verified (undoable)</label></div>`;
+  out.append(opts);
+  const bar = el("div", "sticky"); const go = el("button", "go", "Compress selected"); const st = el("span", "dim"); bar.append(go, st); out.append(bar);
+  go.onclick = async () => {
+    const folders = t.selected().map(b => b.path);
+    if (!folders.length) return;
+    const j = await runJob("compress", { folders, dest: $("#b-dest").value.trim(), level: +$("#b-level").value,
+                                         quarantine_original: $("#b-q").checked, ai: ai() }, st);
+    if (j.result) { st.replaceChildren(); j.result.archives.forEach(a => st.append(el("div", "ok", `${a.archive} (${fmt(a.archive_size)}) + description`))); }
+  };
+}
+
+// ---------------- broken files
+$("#k-run").onclick = async () => {
+  const j = await runJob("broken", { drives: picked("k-drv"), check: $("#k-check").checked, suspect: $("#k-suspect").checked }, $("#k-job"));
+  if (j.result) renderBroken(j.result);
+};
+function renderBroken(r) {
+  const out = $("#k-out"); out.replaceChildren();
+  out.append(el("div", "card", `${r.broken} damaged · ${r.suspect} probably damaged` +
+    (r.unchecked ? ` · ${Number(r.unchecked).toLocaleString()} files not checked yet (in use, or the index is still scanning)` : "")));
+  if (!r.files.length) return;
+  const t = Table({ id: "broken", category: "broken", rows: r.files, check: { initial: f => f.severity === "broken" && !f.in_broken, disabled: f => f.in_broken },
+    menu: (f, removed) => pathMenu(f.path, "broken", { removed }),
+    cols: [
+      { key: "name", label: "File", sort: f => f.name.toLowerCase(), csv: f => f.path, cls: "path", render: f => {
+        const d = el("div"); d.append(el("div", "", f.name), el("div", "dim", dirOf(f.path)));
+        if (f.in_broken) d.append(el("span", "badge", "already in Broken folder"));
+        if (f.copies.length) { const cp = el("div", "copies"); cp.append(el("div", "", "Other copies:"));
+          f.copies.forEach(x => cp.append(el("div", x.ok ? "ok" : "", `${x.ok ? "✓ looks OK" : "⚠ also flagged"}${x.same_size ? ", same size" : ""} · ${x.path}`))); d.append(cp); }
+        return d; } },
+      { key: "sev", label: "Problem", sort: f => (f.severity === "broken" ? "0" : "1") + f.why, csv: f => f.severity + ": " + f.why, render: f => {
+        const d = el("div"); d.append(el("span", "badge " + f.severity, f.severity === "broken" ? "damaged" : "probably damaged"), el("div", "dim", f.why)); return d; } },
+      { key: "size", label: "Size", sort: f => f.size, desc: true, cls: "num", render: f => fmt(f.size) },
+      { key: "mtime", label: "Modified", sort: f => f.mtime, desc: true, cls: "num", render: f => day(f.mtime) },
+      { key: "type", label: "Type", sort: f => f.ext, render: f => "." + f.ext },
+      { key: "drive", label: "Drive", sort: f => f.drive, render: f => f.drive },
+      { key: "copies", label: "Good copy?", sort: f => f.copies.some(x => x.ok) ? 0 : 1, render: f => f.copies.some(x => x.ok) ? "yes" : "", off: true },
+    ] });
+  out.append(t.el);
+  const opts = el("div", "card"); opts.innerHTML = `<label><input type="checkbox" id="k-note" checked> Write a
+    <b>"fixing &lt;name&gt; suggested utilities.txt"</b> beside each moved file (repair tools to try, other copies found;
+    the AI adds its own assessment when AI assistance is on)</label>`;
+  out.append(opts);
+  const bar = el("div", "sticky"); const go = el("button", "go", "Move selected to Broken folder"); const st = el("span", "dim");
+  bar.append(go, el("span", "dim", "→ <drive>:\\Sharxearch-Broken\\<original path>, same drive"), st); out.append(bar);
+  go.onclick = async () => {
+    const ops = t.selected().map(f => ({ op: "broken", src: f.path, size: f.size, mtime: f.mtime, why: f.why, severity: f.severity,
+                                         copies: f.copies, note: $("#k-note").checked, ai: ai() }));
+    if (!ops.length || !confirm(`Move ${ops.length} damaged files to the Broken folder on their drive? Nothing is deleted; undo from History.`)) return;
+    const j = await runJob("apply", { ops, label: `Broken files: ${ops.length} moved aside` }, st);
+    if (j.result) st.textContent = `Moved ${j.result.done}, failed ${j.result.failed}. Undo from History.`;
+  };
+}
+
+// ---------------- installers & program updates
+$("#i-run").onclick = async () => {
+  let inst = null, progs = null;
+  if ($("#i-files").checked) {
+    const j = await runJob("installers", { drives: picked("i-drv"), online: $("#i-online").checked, show_all: $("#i-all").checked, ai: ai() }, $("#i-job"));
+    inst = j.result || null;
+  }
+  if ($("#i-progs").checked) { const j = await runJob("programs", { online: true }, $("#i-job")); progs = j.result || null; }
+  renderInst(inst, progs);
+};
+function renderInst(r, p) {
+  const out = $("#i-out"); out.replaceChildren();
+  let tf = null, tp = null;
+  // the action bar exists before the tables, which report their initial selection while being built
+  const bar = el("div", "sticky");
+  const bDel = el("button", "go", ""), bUpd = el("button", "go", ""), bBoth = el("button", "go", "");
+  const elevL = el("label"); const elev = el("input"); elev.type = "checkbox"; elev.id = "i-elev"; elev.checked = LS.get("in.i-elev", true);
+  elev.onchange = () => LS.set("in.i-elev", elev.checked); elevL.append(elev, "one admin prompt for the whole update batch");
+  const st = el("span", "dim");
+  bar.append(bDel, bUpd, bBoth, elevL, st);
+  if (r) {
+    out.append(el("h2", "", "Installer files"));
+    out.append(el("div", "card", `${r.groups.length} products · ${fmt(r.reclaim)} of old or unneeded installers · ${r.scanned} installers checked` +
+      (r.hardware && r.hardware.gpus.length ? ` · graphics: ${r.hardware.gpus.join(", ")}` : "")));
+    const rows = r.groups.flatMap(g => g.files.map(f => ({ ...f, product: g.product, company: g.company, installed: g.installed, hw: g.hardware,
+                                                          notes: g.notes, latest: g.latest })));
+    tf = Table({ id: "installers", category: "installers", rows, check: { initial: f => f.action === "remove" },
+      menu: (f, removed) => pathMenu(f.path, "installers", { removed }), onSelect: sel => setBar(),
+      cols: [
+        { key: "product", label: "Product", sort: f => f.product.toLowerCase(), render: f => {
+          const d = el("div"); d.append(el("b", "", f.product), el("div", "dim", f.company || ""));
+          if (f.installed) d.append(el("span", "badge current", "installed " + (f.installed.version || "")));
+          if (f.hw) d.append(el("span", "badge remove", "no matching hardware"));
+          (f.notes || []).filter(n => n.startsWith("A newer")).forEach(n => d.append(el("div", "note", n)));
+          return d; } },
+        { key: "name", label: "File", sort: f => f.name.toLowerCase(), csv: f => f.path, cls: "path", render: f => {
+          const d = el("div"); d.append(el("div", "", f.name), el("div", "dim", dirOf(f.path))); return d; } },
+        { key: "version", label: "Version", sort: f => vkey(f.version), desc: true, render: f => f.version || "?" },
+        { key: "size", label: "Size", sort: f => f.size, desc: true, cls: "num", render: f => fmt(f.size) },
+        { key: "mtime", label: "Modified", sort: f => f.mtime, desc: true, cls: "num", render: f => day(f.mtime) },
+        { key: "drive", label: "Drive", sort: f => f.drive, render: f => f.drive, off: true },
+        { key: "action", label: "Suggestion", sort: f => ({ remove: 0, maybe: 1, keep: 2 })[f.action] + f.why, csv: f => f.action + ": " + f.why, render: f => {
+          const d = el("div"); d.append(el("span", "badge " + f.action, f.action === "maybe" ? "check first" : f.action)); if (f.why) d.append(el("div", "dim", f.why)); return d; } },
+      ] });
+    out.append(tf.el);
+  }
+  if (p) {
+    out.append(el("h2", "", "Installed programs"));
+    if (p.error) out.append(el("div", "card err", p.error));
+    else {
+      out.append(el("div", "card", `${p.programs.length} programs · ${p.updates} have updates (from winget). Tick the ones to update; they run one after another.`));
+      tp = Table({ id: "programs", category: "programs", rows: p.programs, key: x => x.id || x.name,
+        check: { initial: () => false, disabled: x => x.status !== "update" }, onSelect: () => setBar(),
+        menu: (x, removed) => [
+          { label: "Copy update command", disabled: !x.command, run: () => navigator.clipboard.writeText(x.command).then(() => toast("Command copied.", "ok")) },
+          { label: "Update now", disabled: x.status !== "update", run: () => { if (confirm(`Update ${x.name} to ${x.available}?`)) quick("winget_update", { ids: [x.id], elevated: $("#i-elev").checked }, j => j.result && toast(`${x.name}: ${j.result.results[x.id] || "done"}`, "ok")); } },
+          "-",
+          { label: "Not a program to track: hide it from this list", run: () => exclude("programs", x.id || x.name, removed) },
+        ],
+        cols: [
+          { key: "name", label: "Program", sort: x => x.name.toLowerCase(), render: x => x.name },
+          { key: "version", label: "Installed", sort: x => vkey(x.version), render: x => x.version },
+          { key: "available", label: "Latest", sort: x => vkey(x.available), desc: true, render: x => x.available || "" },
+          { key: "status", label: "Status", sort: x => ({ update: 0, current: 1 })[x.status] ?? 2, render: x =>
+            el("span", "badge " + x.status, x.status === "update" ? "update available" : x.status === "current" ? "up to date" : "can't check") },
+          { key: "id", label: "winget id", sort: x => x.id.toLowerCase(), render: x => x.id, off: true },
+          { key: "command", label: "Command", render: x => x.command ? el("code", "dim", x.command) : "", off: true },
+        ] });
+      out.append(tp.el);
+    }
+  }
+  out.append(bar);
+  function setBar() {
+    const nf = tf ? tf.selected().length : 0, np = tp ? tp.selected().length : 0;
+    bDel.textContent = `Quarantine ${nf} installers`; bUpd.textContent = `Update ${np} programs`; bBoth.textContent = "Do both";
+    bDel.disabled = !nf; bUpd.disabled = !np; bBoth.disabled = !(nf && np);
+    bDel.hidden = !tf; bUpd.hidden = !tp; bBoth.hidden = !(tf && tp);
+  }
+  setBar();
+  const ops = () => tf ? tf.selected().map(f => ({ op: "quarantine", src: f.path, size: f.size, mtime: f.mtime, reason: f.why || "old installer" })) : [];
+  const ids = () => tp ? tp.selected().map(x => x.id) : [];
+  async function go(o, u) {
+    const parts = [o.length && `move ${o.length} installers to quarantine (undoable)`, u.length && `update ${u.length} programs${elev.checked ? " (approve the admin prompt on this PC)" : ""}`].filter(Boolean);
+    if (!parts.length || !confirm(`This will ${parts.join(", then ")}. Continue?`)) return;
+    const j = await runJob("batch", { ops: o, label: `Installers: ${o.length} removed`, updates: u, elevated: elev.checked }, st);
+    if (!j.result) return;
+    const msg = [];
+    if (j.result.apply) { msg.push(`Quarantined ${j.result.apply.done} installers (${j.result.apply.failed} failed)`);
+      const keys = new Set(o.map(x => x.src)); tf.remove([...keys]); }
+    if (j.result.update) { const res = j.result.update.results; msg.push(`updated ${j.result.update.updated}, failed ${j.result.update.failed}`);
+      Object.entries(res).filter(([, v]) => v.startsWith("failed")).forEach(([k, v]) => msg.push(`${k}: ${v}`)); }
+    st.textContent = msg.join(" · ");
+  }
+  bDel.onclick = () => go(ops(), []); bUpd.onclick = () => go([], ids()); bBoth.onclick = () => go(ops(), ids());
+}
+
+// ---------------- old Windows
+$("#o-run").onclick = async () => { const j = await runJob("oldos", {}, $("#o-job")); if (j.result) renderOldOS(j.result); };
+function renderOldOS(r) {
+  const out = $("#o-out"); out.replaceChildren();
+  const parts = r.installs.flatMap(i => i.parts.map(p => ({ ...p, recent: i.recent, label: i.label }))).concat(r.leftovers.map(p => ({ ...p, recent: false, label: "Setup leftovers" })));
+  if (!parts.length && !r.profiles.length) { out.append(el("div", "card", "No old Windows installs or copied user profiles found. Only the running Windows (" + r.active + ") is on this PC.")); return; }
+  if (parts.length) {
+    out.append(el("h2", "", "Old system files (marked for deletion)"));
+    r.installs.forEach(i => { if (i.warning) out.append(el("div", "note", i.label + ": " + i.warning)); });
+    const t = Table({ id: "oldos", category: "oldos", rows: parts, check: { initial: p => !p.recent },
+      menu: (p, removed) => pathMenu(p.path, "oldos", { isDir: true, removed, canMove: false }),
+      cols: [
+        { key: "path", label: "Folder", sort: p => p.path.toLowerCase(), cls: "path", render: p => p.path },
+        { key: "what", label: "What", sort: p => p.label + p.kind, render: p => `${p.label}: ${p.kind}` },
+        { key: "size", label: "Size", sort: p => p.size || 0, desc: true, cls: "num", render: p => (p.partial ? "≥ " : "") + fmt(p.size) },
+      ] });
+    out.append(t.el);
+    const bar = el("div", "card"); const ack = el("input"); ack.type = "checkbox"; const al = el("label"); al.append(ack, " I understand this permanently deletes these folders (no undo, no Recycle Bin)");
+    const go = el("button", "go danger", "Take ownership and delete (admin prompt)"); go.style.marginLeft = "10px"; const st = el("span", "dim");
+    bar.append(al, go, st); out.append(bar);
+    go.onclick = async () => {
+      const paths = t.selected().map(p => p.path);
+      if (!paths.length || !ack.checked) { alert("Select folders and tick the confirmation first."); return; }
+      if (!confirm(`Permanently delete ${paths.length} old Windows folders?\n\n${paths.join("\n")}\n\nApprove the Windows admin prompt on this PC's screen.`)) return;
+      const j = await runJob("delete_oldos", { paths }, st);
+      if (j.result) st.textContent = `Deleted ${j.result.deleted.length} (${fmt(j.result.freed)} freed)` + (j.result.partial.length ? `, ${j.result.partial.length} partly (files in use)` : "") + (j.result.refused.length ? `, ${j.result.refused.length} refused` : "");
+    };
+  }
+  if (r.profiles.length) {
+    out.append(el("h2", "", "Old user folders (never deleted: merge them into your current folders)"));
+    const rows = r.profiles.flatMap(pr => pr.folders.map(f => ({ ...f, user: pr.user, origin: pr.origin, appdata: pr.appdata, _dst: f.dst })));
+    const t = Table({ id: "profiles", category: "oldos", rows, key: f => f.src, check: { initial: f => f.size > 0 },
+      menu: (f, removed) => pathMenu(f.src, "oldos", { isDir: true, removed, canMove: false }),
+      cols: [
+        { key: "src", label: "Old folder", sort: f => f.src.toLowerCase(), cls: "path", render: f => { const d = el("div"); d.append(el("div", "", f.src), el("div", "dim", `${f.user} · ${f.origin}`)); return d; } },
+        { key: "size", label: "Size", sort: f => f.size || 0, desc: true, cls: "num", render: f => fmt(f.size) },
+        { key: "files", label: "Files", sort: f => f.files || 0, desc: true, cls: "num", render: f => Number(f.files || 0).toLocaleString() },
+        { key: "dst", label: "Merge into", render: f => { const i = el("input"); i.type = "text"; i.size = 40; i.value = f._dst; i.oninput = () => f._dst = i.value.trim(); return i; } },
+      ] });
+    out.append(t.el);
+    if (rows.some(f => f.appdata)) out.append(el("div", "dim", "Each old profile's AppData (program settings, browser profiles, game saves) is left as is: copy what you need by hand."));
+    const bar = el("div", "sticky"); const go = el("button", "go", "Merge selected"); const st = el("span", "dim"); bar.append(go, el("span", "dim", "identical files are skipped; name clashes get “(from old PC)”"), st); out.append(bar);
+    go.onclick = async () => {
+      const pairs = t.selected().map(f => ({ src: f.src, dst: f._dst }));
+      if (!pairs.length || !confirm(`Merge ${pairs.length} folders into your current ones? Undo from History.`)) return;
+      const j = await runJob("merge", { pairs }, st);
+      if (j.result) st.textContent = `Moved ${j.result.moved} files (${fmt(j.result.bytes)}), ${j.result.identical} already there, ${j.result.renamed} renamed, ${j.result.failed} failed. Undo from History.`;
+    };
+  }
+}
+
+// ---------------- local folders (OneDrive)
+$("#f-run").onclick = async () => { const j = await runJob("folders", {}, $("#f-job")); if (j.result) renderFolders(j.result); };
+function renderFolders(r) {
+  const out = $("#f-out"); out.replaceChildren(); const od = r.onedrive;
+  out.append(el("div", "card", `OneDrive: ${od.installed ? (od.running ? "installed and running" : "installed, not running") : "not installed"}` +
+    (od.roots.length ? ` · OneDrive folders: ${od.roots.join(", ")}` : "") + (od.kfm_blocked ? " · blocked from taking over folders ✓" : "")));
+  if (r.keep_local && !od.kfm_blocked) {
+    const c = el("div", "card"); const b = el("button", "alt", "Stop OneDrive from moving folders again (admin prompt)"); const st = el("span", "dim");
+    b.onclick = async () => { const j = await runJob("block_kfm", {}, st); if (j.result) st.textContent = j.result.ok ? "Done: OneDrive can no longer take over Desktop/Documents/Pictures." : "Not changed."; };
+    c.append(b, st); out.append(c);
+  }
+  const t = el("table", "rt"); t.innerHTML = "<thead><tr><th>Folder</th><th>Now at</th><th>Contents</th><th>Move to</th><th></th></tr></thead>";
+  const tb = el("tbody"); t.append(tb);
+  for (const f of r.folders) {
+    const tr = el("tr"); const where = el("td", "path", f.path);
+    if (f.onedrive) where.append(el("div", "", ""), el("span", "badge remove", f.cloud_dir ? "OneDrive cloud folder" : "in OneDrive"));
+    const cont = el("td", "dim", `${Number(f.files).toLocaleString()} files · ${fmt(f.size)}` + (f.cloud_only ? ` · ${f.cloud_only} only in the cloud` : "") + (f.unreachable ? " · contents only in the cloud (not on this PC)" : ""));
+    const dst = el("input"); dst.type = "text"; dst.size = 34; dst.value = f.onedrive ? f.default : ""; dst.placeholder = "(leave as is)";
+    const td3 = el("td"); td3.append(dst); const td4 = el("td"); const st = el("div", "dim");
+    if (f.onedrive || f.path.toLowerCase() !== f.default.toLowerCase()) {
+      const b = el("button", f.suggest ? "go" : "alt", f.onedrive ? "Move out of OneDrive" : "Move");
+      b.onclick = async () => {
+        if (!dst.value.trim()) return;
+        if (!confirm(`Move ${f.name} from\n${f.path}\nto\n${dst.value}?\n\nFiles are moved, Windows is told the new place, shortcuts and settings are updated, and a link is left at the old place. Undo from History.`)) return;
+        const j = await runJob("relocate", { name: f.name, target: dst.value.trim(), link: true }, st);
+        if (j.result) { st.replaceChildren(el("div", "ok", `Moved ${j.result.moved || 0} files.`));
+          if (j.result.note) st.append(el("div", "note", j.result.note));
+          if (j.result.cloud_only && j.result.cloud_only.length) st.append(el("div", "note", `${j.result.cloud_only.length} files exist only in the OneDrive cloud and were left in place.`));
+          const rb = el("button", "alt", "Restart Explorer to show the change"); rb.onclick = () => runJob("restart_explorer", {}, st); st.append(rb); }
+      };
+      td4.append(b);
+    }
+    td4.append(st);
+    tr.oncontextmenu = e => showMenu(e, pathMenu(f.path, null, { isDir: true, canMove: false }));
+    tr.append(el("td", "", f.name), where, cont, td3, td4); tb.append(tr);
+  }
+  out.append(t);
+}
+
+// ---------------- settings
+async function loadSettings() {
+  const s = await api("settings"), ic = await api("index_conf");
+  $("#s-ai").checked = s.ai_enabled !== false; $("#s-aiurl").value = s.ai_url || ""; $("#s-aimodel").value = s.ai_model || "";
+  $("#s-hours").value = s.index_hours ?? 6; $("#s-red").value = s.redundancy || 2; $("#s-protect").value = (s.protect || []).join("\n");
+  $("#s-weekly").checked = !!s.weekly_summary; $("#s-expiry").value = s.quarantine_expiry_days || 0; $("#s-dl").checked = !!s.downloads_watch;
+  $("#s-exclude").value = (ic.exclude || []).join("\n"); $("#s-unknown").value = ic.unknown_ext || "name-only";
+  $("#s-where").textContent = "Index stored in " + ic.index_dir;
+  api("ai_suggest").then(r => $("#s-aisuggest").textContent = r.text || "").catch(() => {});
+}
+$("#s-save").onclick = async () => {
+  const lines = id => $(id).value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  await api("settings", { ai_enabled: $("#s-ai").checked, ai_url: $("#s-aiurl").value.trim(), ai_model: $("#s-aimodel").value.trim(),
+    index_hours: +$("#s-hours").value, redundancy: +$("#s-red").value, protect: lines("#s-protect"), weekly_summary: $("#s-weekly").checked,
+    quarantine_expiry_days: +$("#s-expiry").value, downloads_watch: $("#s-dl").checked });
+  await api("index_conf", { exclude: lines("#s-exclude"), unknown_ext: $("#s-unknown").value });
+  $("#s-msg").textContent = "Saved."; setTimeout(() => $("#s-msg").textContent = "", 3000);
+};
+$("#s-aitest").onclick = async () => { $("#s-aires").textContent = "Testing…";
+  await api("settings", { ai_enabled: $("#s-ai").checked, ai_url: $("#s-aiurl").value.trim(), ai_model: $("#s-aimodel").value.trim() });
+  const r = await api("ai_test").catch(e => ({ error: String(e) })); $("#s-aires").textContent = r.model ? "Working: " + r.model : "Not reachable: " + r.error; };
+
+// ---------------- jobs panel
+const jobsBtn = $("#jobsbtn");
+async function jobsBadge() {
+  const { jobs } = await api("jobs").catch(() => ({ jobs: [] }));
+  const n = jobs.filter(j => j.state === "running" || j.state === "queued").length;
+  jobsBtn.textContent = n ? `Jobs (${n} running)` : "Jobs"; return jobs;
+}
+jobsBtn.onclick = async e => {
+  e.stopPropagation(); const old = document.getElementById("jobspop"); if (old) { old.remove(); return; }
+  const pop = el("div", "pop"); pop.id = "jobspop"; pop.onclick = ev => ev.stopPropagation(); jobsBtn.parentNode.append(pop);
+  const draw = async () => {
+    const jobs = await jobsBadge(); pop.replaceChildren(el("h4", "", "Recent jobs"));
+    if (!jobs.length) pop.append(el("div", "dim", "Nothing has run yet."));
+    jobs.forEach(j => { const row = el("div", "ex");
+      row.append(el("span", j.state === "error" ? "err" : "", `${j.kind} · ${j.state}${j.state === "running" ? " " + Math.round(j.progress * 100) + "%" : ""}`), el("span", "dim", j.message || j.error || ""));
+      if (j.state === "running" || j.state === "queued") { const c = el("button", "alt small", "Cancel"); c.onclick = () => api("cancel", { id: j.id }).then(draw); row.prepend(c); }
+      pop.append(row); });
+  };
+  await draw(); const t = setInterval(() => document.getElementById("jobspop") ? draw() : clearInterval(t), 2500);
+  const close = () => { pop.remove(); document.removeEventListener("click", close); }; document.addEventListener("click", close);
+};
+setInterval(jobsBadge, 5000); jobsBadge();
+
+// ---------------- auto-mode
+$("#a-run").onclick = async () => {
+  const groups = picked("a-grp"), drives = picked("a-drv");
+  const params = {};
+  if ($("#a-dupes").checked) params.dupes = { groups, drives, min_size: 1048576, ai: ai() };
+  if ($("#a-large").checked) params.large = { groups, drives, mode: "unused", days: +$("#a-days").value, min_size: 500 * 1048576, ai: ai() };
+  if (!Object.keys(params).length) return;
+  if (!confirm("Run auto-mode? Changes are applied as one run that you can undo from History.")) return;
+  const j = await runJob("auto", params, $("#a-job"));
+  if (j.result) $("#a-job").textContent = `Applied ${j.result.done} of ${j.result.planned} planned changes (${j.result.failed} failed). Undo from History.`;
+};
+
+// ---------------- history
+async function history_() {
+  const { runs } = await api("runs"); const out = $("#h-out"); out.replaceChildren();
+  if (!runs.length) { out.append(el("div", "card", "No changes yet.")); return; }
+  for (const r of runs) {
+    const c = el("div", "card"); const row = el("div", "row");
+    row.append(el("b", "", r.label), el("span", "dim", `${new Date(r.created * 1000).toLocaleString()} · ${r.ops} changes · ${fmt(r.bytes)}`));
+    if (r.undone) row.append(el("span", "badge", "undone"));
+    else if (r.kind === "delete") row.append(el("span", "badge remove", "deleted: can't be undone"));
+    else if (r.kind !== "undo" && r.ops) {
+      const b = el("button", "alt", "Undo"); const st = el("span", "dim");
+      b.onclick = async () => { if (!confirm(`Undo "${r.label}"? Files go back where they were (Recycle Bin items: restore them from the Recycle Bin).`)) return;
+        const j = await runJob("undo", { run: r.id }, st); if (j.result) st.textContent = `Restored ${j.result.restored}, failed ${j.result.failed}`; };
+      row.append(b, st);
+    }
+    const det = el("button", "alt", "Details"); det.onclick = async () => {
+      const { ops } = await api("run?id=" + encodeURIComponent(r.id)); const t = el("table");
+      ops.slice(0, 500).forEach(o => { const tr = el("tr"); tr.append(el("td", "", o.op), el("td", "path", o.src), el("td", "path", o.dst),
+        el("td", o.status === "failed" ? "err" : "dim", o.status + (o.note ? " – " + o.note : "")));
+        if (o.src && /^[A-Za-z]:\\/.test(o.src)) tr.oncontextmenu = e => showMenu(e, pathMenu(o.status === "done" && o.dst && /^[A-Za-z]:\\/.test(o.dst) ? o.dst : o.src, null, { canMove: false }));
+        t.append(tr); });
+      c.append(t); det.remove(); };
+    row.append(det); c.append(row); out.append(c);
+  }
+}
+
+keepInputs();
+overview().then(() => { const t = LS.get("tab", "overview"); const b = document.querySelector(`#tabs button[data-s="${t}"]`); if (b && t !== "overview") b.click(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+pywin32>=306
+pypdf>=4.0
+Send2Trash>=1.8

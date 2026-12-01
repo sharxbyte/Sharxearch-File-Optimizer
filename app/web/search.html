@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/icon.png">
+<title>Sharxearch File Search</title>
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --line:#262d37; --text:#e6e9ee; --dim:#8b95a3; --accent:#4fb3a9; --warn:#e0a64a;
+          --bad:#e06c6c; --good:#5cb85c; --link:#8ab4f8; --hover:#1c232c; color-scheme: dark; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --panel:#fff; --line:#dde1e6; --text:#15191f; --dim:#5d6773;
+          --accent:#1f8a80; --link:#1a56c4; --hover:#eef2f5; color-scheme: light; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 18px 18px 60px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; } h1 span { color: var(--accent); } h1 a { color: inherit; text-decoration: none; display: inline-flex; gap: 10px; align-items: center; }
+  header nav a { color: var(--dim); text-decoration: none; padding: 4px 10px; border-radius: 8px; }
+  header nav a.on, header nav a:hover { color: var(--text); background: var(--panel); }
+  form { display: flex; gap: 8px; margin: 18px 0 8px; }
+  input[type=search] { flex: 1; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 16px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 9px 16px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  button.alt { background: var(--panel); color: var(--text); border: 1px solid var(--line); font-weight: 400; }
+  label { color: var(--dim); font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .row { display: flex; gap: 10px 18px; flex-wrap: wrap; align-items: center; }
+  .dim { color: var(--dim); } .note { color: var(--warn); font-size: 13.5px; margin: 8px 0; }
+  ol { list-style: none; padding: 0; margin: 14px 0; }
+  li { padding: 10px 12px; border-radius: 10px; } li:hover { background: var(--hover); }
+  li .t { font-weight: 600; color: var(--link); cursor: pointer; word-break: break-all; }
+  li .d { font-size: 12.5px; color: var(--dim); word-break: break-all; }
+  li p { margin: 4px 0; font-size: 13.5px; color: var(--dim); }
+  .badge { font-size: 11px; padding: 0 6px; border-radius: 6px; background: var(--line); color: var(--text); margin-left: 6px; }
+  .badge.broken { background: var(--bad); color: #fff; } .badge.suspect { background: var(--warn); color: #111; }
+  .answer { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; margin: 12px 0; }
+  .ctx { position: fixed; z-index: 50; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 4px; min-width: 220px; box-shadow: 0 8px 30px #0008; display: none; }
+  .ctx button { display: block; width: 100%; text-align: left; background: none; color: var(--text); border-radius: 6px; padding: 7px 10px; font-weight: 400; }
+  .ctx button:hover { background: var(--hover); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><a href="/search"><img src="/icon.png" alt="" style="width:40px;height:40px;border-radius:9px"><b class="name">Sharx<span>earch</span> File Search</b></a></h1>
+    <nav><a href="/search" class="on">Search</a><a href="/">File Optimizer</a></nav>
+  </header>
+  <form id="f"><input type="search" id="q" placeholder="Search your files: names, folders and the text inside documents" autofocus>
+    <button>Search</button></form>
+  <div class="row">
+    <label><input type="checkbox" id="ai"> AI: understand the request (e.g. "tax PDFs from last spring")</label>
+    <button class="alt" id="ask" type="button">Ask about these files</button>
+    <span class="dim" id="status"></span>
+    <button class="alt" id="rescan" type="button">Rescan now</button>
+  </div>
+  <div id="out"></div>
+</main>
+<div class="ctx" id="ctx"></div>
+<script>
+const $ = s => document.querySelector(s);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const fmt = b => { b = Number(b || 0); const u = ["B","KB","MB","GB","TB"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 1 : 0) + " " + u[i]; };
+const day = t => new Date(t * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+$("#ai").checked = localStorage.getItem("sx.search.ai") === "1";
+$("#ai").onchange = () => localStorage.setItem("sx.search.ai", $("#ai").checked ? "1" : "0");
+const post = (p, b) => fetch(p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+const reveal = path => post("/opt/reveal", { path });
+
+const ctx = $("#ctx");
+document.addEventListener("click", () => ctx.style.display = "none");
+function menu(e, path) {
+  e.preventDefault(); ctx.replaceChildren();
+  [["Open file location", () => reveal(path)], ["Copy path", () => navigator.clipboard.writeText(path)]].forEach(([t, f]) => {
+    const b = el("button", "", t); b.onclick = f; ctx.append(b); });
+  ctx.style.display = "block"; ctx.style.left = Math.min(e.clientX, innerWidth - 230) + "px"; ctx.style.top = Math.min(e.clientY, innerHeight - 90) + "px";
+}
+
+async function status() {
+  try {
+    const s = await (await fetch("/pc/status")).json();
+    $("#status").textContent = s.state === "never-run" ? "Index not built yet (the first scan starts shortly after install)"
+      : s.state === "checking-files" ? `All files listed · checking for damaged files ${Number(s.checks_done || 0).toLocaleString()} / ${Number(s.checks_total || 0).toLocaleString()}`
+      : s.state === "reading-pdfs" ? `All files listed · reading PDF first pages ${s.pdfs_done} / ${s.pdfs_total}`
+      : s.running || s.state === "scanning" ? `Indexing… ${Number(s.seen || 0).toLocaleString()} files${s.root ? " on " + s.root : ""}`
+      : `${Number(s.total || 0).toLocaleString()} files indexed · updated ${day(s.finished)}`;
+  } catch { $("#status").textContent = ""; }
+}
+$("#rescan").onclick = async () => { await post("/pc/rescan", {}); status(); };
+
+$("#f").onsubmit = async e => {
+  e.preventDefault(); const q = $("#q").value.trim(); if (!q) return;
+  history.replaceState(null, "", "/search?q=" + encodeURIComponent(q));
+  const out = $("#out"); out.replaceChildren(el("div", "dim", $("#ai").checked ? "Asking the local AI what to look for, then searching…" : "Searching…"));
+  const d = await (await fetch(`/pc/search?q=${encodeURIComponent(q)}&ai=${$("#ai").checked ? 1 : 0}`)).json();
+  out.replaceChildren();
+  if (d.notice) out.append(el("div", "note", d.notice));
+  if (d.plan && d.plan.keywords) out.append(el("div", "dim", "Looked for: " + [d.plan.keywords.join(", "), (d.plan.extensions || []).map(x => "." + x).join(" "), d.plan.modified_after && "after " + d.plan.modified_after, d.plan.modified_before && "before " + d.plan.modified_before, d.plan.path_contains && "in " + d.plan.path_contains].filter(Boolean).join(" · ")));
+  if (!d.results.length) { out.append(el("p", "dim", "No files found.")); return; }
+  const ol = el("ol");
+  for (const r of d.results) {
+    const li = el("li"); const t = el("div", "t", r.name); t.title = "Open the folder with this file selected"; t.onclick = () => reveal(r.path);
+    if (r.problem) { const [sev, why] = r.problem.split("|"); const b = el("span", "badge " + sev,
+      sev === "broken" ? "⚠ damaged" : sev === "suspect" ? "⚠ may be damaged" : sev === "encrypted" ? "🔒 encrypted" : "☁ cloud only"); b.title = why; t.append(b); }
+    li.append(t, el("div", "d", r.dir));
+    if (r.snip && r.has_text) li.append(el("p", "", r.snip));
+    li.append(el("div", "d", `${fmt(r.size)} · modified ${day(r.mtime)}`));
+    li.oncontextmenu = e => menu(e, r.path);
+    ol.append(li);
+  }
+  out.append(ol);
+};
+
+$("#ask").onclick = async () => {
+  const q = $("#q").value.trim(); if (!q) return;
+  const out = $("#out"); const box = el("div", "answer", ""); out.replaceChildren(box);
+  const r = await post("/pc/ask", { q }); const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = "", sources = [];
+  while (true) {
+    const { value, done } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true }); let i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+      const ev = (chunk.match(/^event: (.*)$/m) || [])[1], data = JSON.parse((chunk.match(/^data: (.*)$/m) || [, '""'])[1]);
+      if (ev === "sources") sources = data;
+      else if (ev === "delta") box.textContent += data;
+      else if (ev === "error") box.append(el("div", "note", data));
+    }
+  }
+  if (sources.length) { const ol = el("ol"); sources.forEach((s, n) => { const li = el("li"); const t = el("div", "t", `[${n + 1}] ${s.name}`); t.onclick = () => reveal(s.path);
+    li.append(t, el("div", "d", s.path)); li.oncontextmenu = e => menu(e, s.path); ol.append(li); }); out.append(ol); }
+};
+
+const q0 = new URLSearchParams(location.search).get("q"); if (q0) { $("#q").value = q0; $("#f").requestSubmit(); }
+status(); setInterval(status, 15000);
+</script>
+</body>
+</html>

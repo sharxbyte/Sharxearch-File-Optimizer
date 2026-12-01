@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+logs/
+*.log
+.vscode/
+.idea/
+location.json
+install-log.json
